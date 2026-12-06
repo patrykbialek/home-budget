@@ -1,4 +1,5 @@
 import { FinanceAddColumnFormComponent } from './finance-details/finance-add-column-form.component';
+import { FinanceAddTransactionFormComponent } from './finance-details/finance-add-transaction-form.component';
 import { FinanceBreadcrumbsDataComponent } from './finance-breadcrumbs/finance-breadcrumbs-data.component';
 import { FinanceDetailsDataComponent } from './finance-details/finance-details-data.component';
 import { FinanceEditFormComponent } from './finance-details/finance-edit-form.component';
@@ -7,6 +8,7 @@ import { FinanceSummaryDataComponent } from './finance-summary-data/finance-summ
 
 export const components = [
   FinanceAddColumnFormComponent,
+  FinanceAddTransactionFormComponent,
   FinanceBreadcrumbsDataComponent,
   FinanceDetailsDataComponent,
   FinanceEditFormComponent,
@@ -15,6 +17,7 @@ export const components = [
 ];
 
 export { FinanceAddColumnFormComponent };
+export { FinanceAddTransactionFormComponent };
 export { FinanceBreadcrumbsDataComponent };
 export { FinanceDetailsDataComponent };
 export { FinanceEditFormComponent };

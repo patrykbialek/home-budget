@@ -40,8 +40,24 @@ export interface UpdatePayload {
   total?: number;
   isInTotal?: boolean;
   label?: string;
-  notes?: string;
+  notes?: string | null;
   order?: number;
+}
+
+export interface RawFinanceTreeNode {
+  isInTotal?: boolean;
+  label: string;
+  notes?: string | null;
+  order?: number;
+  total?: number;
+  entries?: Record<string, RawFinanceTreeNode>;
+}
+
+export interface TransactionCategoryOption {
+  key: string;
+  label: string;
+  order: number;
+  hasChildren: boolean;
 }
 
 export interface FinanceConfig {

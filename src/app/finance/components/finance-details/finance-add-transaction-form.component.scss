@@ -1,0 +1,38 @@
+.c-finance-add-transaction-form {
+  &__context {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    color: rgba(0, 0, 0, 0.6);
+  }
+}
+
+.u-text-right-align {
+  text-align: right;
+}
+
+input.u-type-number::-webkit-outer-spin-button,
+input.u-type-number::-webkit-inner-spin-button {
+  display: none;
+}
+
+input.u-type-number {
+  -moz-appearance: textfield;
+}
+
+::ng-deep .mat-mdc-form-field.c-custom-suffix .mat-mdc-form-field-text-suffix {
+  margin-left: 8px;
+}
+
+.c-title__separator {
+  width: 12px;
+  height: 12px;
+  vertical-align: middle;
+}
+
+::ng-deep .o-block {
+  display: block !important;
+  &--left {
+    text-align: left !important;
+  }
+}

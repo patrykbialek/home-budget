@@ -37,6 +37,10 @@ export class FinanceFacadeService {
     return this.financeService.isLoading;
   }
 
+  get canAddTransaction(): boolean {
+    return this.financeService.canAddTransaction;
+  }
+
   get breadcrumbs(): BreadcrumbsItem[] {
     return this.financeBreadcrumbsService.breadcrumbs;
   }
@@ -59,6 +63,10 @@ export class FinanceFacadeService {
 
   addFinanceEntryColumn(): void {
     this.financeService.addFinanceEntryColumn();
+  }
+
+  addTransaction(): void {
+    this.financeService.addTransaction();
   }
 
   resetBreadcrumbs(): void {

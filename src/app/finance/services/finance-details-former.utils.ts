@@ -1,6 +1,6 @@
 import * as _ from 'lodash';
 
-import { DataItem, DataLabel, DataSourceDetails, DataSourceDetailsEntry, FinanceEntry } from '@home-budget/finance/models';
+import { DataItem, DataLabel, DataSourceDetails, DataSourceDetailsEntry, FinanceEntry, RawFinanceTreeNode, TransactionCategoryOption } from '@home-budget/finance/models';
 import { months } from '../shared/finance.config';
 const commonLabels: string[] = ['month', 'monthId', 'order', 'path', 'parentPath', 'total'];
 
@@ -145,10 +145,81 @@ function formPathForDeleteEntry(path: string, entry: FinanceEntry): string {
   return updatedPath;
 }
 
+function extractMonthTrees(
+  rawData: DataItem[],
+  currentEntriesPath: string,
+): Record<string, Record<string, RawFinanceTreeNode>> {
+  const segments = currentEntriesPath.split('/').slice(3).filter(Boolean);
+  const trees: Record<string, Record<string, RawFinanceTreeNode>> = {};
+
+  rawData.forEach((monthItem) => {
+    let current: unknown = monthItem;
+    for (const segment of segments) {
+      current = (current as Record<string, unknown> | undefined)?.[segment];
+    }
+    trees[monthItem.key] = (current as Record<string, RawFinanceTreeNode> | undefined) ?? {};
+  });
+
+  return trees;
+}
+
+function isLeafNode(node: RawFinanceTreeNode | null | undefined): boolean {
+  return Boolean(node) && !(node?.entries && Object.keys(node.entries).length > 0);
+}
+
+function getCategoryOptionsAtPath(
+  monthTree: Record<string, RawFinanceTreeNode> | undefined,
+  selectedKeys: string[],
+): TransactionCategoryOption[] {
+  let currentMap = monthTree;
+  for (const key of selectedKeys) {
+    currentMap = currentMap?.[key]?.entries;
+  }
+  if (!currentMap) {
+    return [];
+  }
+
+  return Object.keys(currentMap)
+    .map((key) => {
+      const node = currentMap[key];
+      return {
+        key,
+        label: node.label,
+        order: node.order ?? 0,
+        hasChildren: !isLeafNode(node),
+      };
+    })
+    .sort((first, last) => first.label.localeCompare(last.label, 'pl', { sensitivity: 'base' }));
+}
+
+function getNodeAtPath(
+  monthTree: Record<string, RawFinanceTreeNode> | undefined,
+  selectedKeys: string[],
+): RawFinanceTreeNode | null {
+  if (!selectedKeys.length) {
+    return null;
+  }
+
+  let currentMap = monthTree;
+  let node: RawFinanceTreeNode | undefined;
+  for (const key of selectedKeys) {
+    node = currentMap?.[key];
+    if (!node) {
+      return null;
+    }
+    currentMap = node.entries;
+  }
+  return node ?? null;
+}
+
 export {
+  extractMonthTrees,
   formatNumber,
   formData,
   formDataFooter,
   formLabels,
   formPathForDeleteEntry,
+  getCategoryOptionsAtPath,
+  getNodeAtPath,
+  isLeafNode,
 };

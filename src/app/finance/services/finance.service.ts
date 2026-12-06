@@ -9,20 +9,28 @@ import { Observable, Subscription } from 'rxjs';
 
 import { BreadcrumbsItem } from '../models/finance-breadcrumbs.model';
 import { CoreService } from '@home-budget/core/core.service';
-import { DataItem, DataLabel, DataLabels, DataSourceDetails, DataSourceSummary, FinanceEntry, MonthLabel } from '@home-budget/finance/models';
+import { DataItem, DataLabel, DataLabels, DataSourceDetails, DataSourceSummary, FinanceEntry, MonthLabel, RawFinanceTreeNode } from '@home-budget/finance/models';
 import { dataLabels, defaultDataSource, labels, monthLabel, months } from '../shared/finance.config';
 import { DataProperty } from '../models/finance.enum';
 import { FINANCE_FEATURE_CONFIG } from '@home-budget/finance/finance-feature.config';
-import { FinanceAddColumnFormComponent, FinanceEditFormComponent } from '../components';
+import { FinanceAddColumnFormComponent, FinanceAddTransactionFormComponent, FinanceEditFormComponent } from '../components';
 import { FinanceBreadcrumbsService } from './finance-breadcrumbs.service';
 import { FinanceFormService } from './finance-form.service';
 import { FinanceHttpService } from './finance-http.service';
 import { FinanceWriteService } from './finance-write.service';
-import { formData, formDataFooter, formLabels } from './finance-details-former.utils';
+import { extractMonthTrees, formData, formDataFooter, formLabels, getNodeAtPath, isLeafNode } from './finance-details-former.utils';
 
 @Injectable()
 export class FinanceService {
   dialog = inject(MatDialog);
+  dataColumns!: string[];
+  dataLabels: DataLabels = dataLabels;
+  dataSource: DataSourceDetails[] = [];
+  dataSourceFooter!: DataSourceDetails;
+  defaultDataSource: DataSourceSummary[] = defaultDataSource;
+  displayedColumns: string[] = [];
+  form!: FormGroup;
+
   private readonly coreService = inject(CoreService);
   private readonly financeBreadcrumbsService = inject(FinanceBreadcrumbsService);
   private readonly financeFormService = inject(FinanceFormService);
@@ -32,16 +40,9 @@ export class FinanceService {
   private readonly snackBar = inject(MatSnackBar);
   private readonly collection = inject(FINANCE_FEATURE_CONFIG).collection;
 
-  dataColumns!: string[];
-  dataLabels: DataLabels = dataLabels;
-  dataSource: DataSourceDetails[] = [];
-  dataSourceFooter!: DataSourceDetails;
-  defaultDataSource: DataSourceSummary[] = defaultDataSource;
-  displayedColumns: string[] = [];
-  form!: FormGroup;
-
   private isLoadingOn: boolean = false;
   private parentFinanceEntry!: FinanceEntry;
+  private rawData: DataItem[] = [];
   private dataSubscription: Subscription | undefined;
 
   get months(): DataLabel[] {
@@ -56,6 +57,10 @@ export class FinanceService {
     return this.isLoadingOn;
   }
 
+  get canAddTransaction(): boolean {
+    return !this.isLoadingOn && Boolean(this.dataColumns?.length) && this.rawData.length > 0;
+  }
+
   get currentEntries(): BreadcrumbsItem {
     return this.financeBreadcrumbsService.breadcrumbs
       .filter((breadcrumb: BreadcrumbsItem) => breadcrumb.isCurrent)
@@ -67,26 +72,8 @@ export class FinanceService {
       })[0];
   }
 
-  private withCurrentYear(path: string): string {
-    const segments: string[] = path.split('/');
-    segments[0] = this.coreService.year;
-    return segments.join('/');
-  }
-
   readData(sourcePath: string, uid?: string): Observable<any> {
     return this.financeHttpService.readData(this.collection, sourcePath, uid);
-  }
-
-  private formDataLabelsAndColumns(data: DataSourceDetails): void {
-    this.formDataColumns(formLabels(data));
-    this.formDataLabels(formLabels(data));
-  }
-
-  private setDataLabel(label: DataLabel): void {
-    this.dataLabels = {
-      ...this.dataLabels,
-      [label.key]: label.value,
-    };
   }
 
   setCommonDataLabels(): void {
@@ -112,6 +99,43 @@ export class FinanceService {
     this.addColumn(form);
   }
 
+  addTransaction(): void {
+    const currentEntriesPath = this.currentEntries?.path;
+    if (!currentEntriesPath || !this.rawData.length) {
+      return;
+    }
+
+    const monthTrees = extractMonthTrees(this.rawData, currentEntriesPath);
+    const firstTree = Object.values(monthTrees)[0];
+    if (!firstTree || !Object.keys(firstTree).length) {
+      return;
+    }
+
+    const defaultMonth = this.months[new Date().getMonth()]?.key ?? this.months[0].key;
+    const form = this.financeFormService.buildAddTransactionForm(defaultMonth);
+    const contextPath = [
+      this.coreService.year,
+      ...this.financeBreadcrumbsService.breadcrumbs.map((breadcrumb) => breadcrumb.label ?? breadcrumb.entry),
+    ];
+
+    const dialogRef = this.dialog.open(FinanceAddTransactionFormComponent, {
+      data: {
+        contextPath,
+        form,
+        monthTrees,
+        months: this.months,
+      },
+      position: { top: '64px' },
+      width: '400px',
+    });
+
+    dialogRef.afterClosed()
+      .pipe(filter((callback): callback is { form: FormGroup } => Boolean(callback)))
+      .subscribe((callback) => {
+        this.handleAfterAddTransactionDialogClose(callback.form, currentEntriesPath, monthTrees);
+      });
+  }
+
   goToDetails(financeEntry: FinanceEntry): void {
     if (financeEntry.href) {
       this.router.navigate([financeEntry.href]);
@@ -121,6 +145,24 @@ export class FinanceService {
     this.formBreadcrumbs(financeEntry);
     this.subscribeToReadData(financeEntry);
     this.parentFinanceEntry = financeEntry;
+  }
+
+  private withCurrentYear(path: string): string {
+    const segments: string[] = path.split('/');
+    segments[0] = this.coreService.year;
+    return segments.join('/');
+  }
+
+  private formDataLabelsAndColumns(data: DataSourceDetails): void {
+    this.formDataColumns(formLabels(data));
+    this.formDataLabels(formLabels(data));
+  }
+
+  private setDataLabel(label: DataLabel): void {
+    this.dataLabels = {
+      ...this.dataLabels,
+      [label.key]: label.value,
+    };
   }
 
   private editDetails(form: FormGroup): void {
@@ -175,8 +217,56 @@ export class FinanceService {
       });
   }
 
+  private handleAfterAddTransactionDialogClose(
+    form: FormGroup,
+    baseEntriesPath: string,
+    monthTrees: Record<string, Record<string, RawFinanceTreeNode>>,
+  ): void {
+    const { amount, categoryPath, month, notes } = form.getRawValue() as {
+      amount: number | string;
+      categoryPath: (string | null)[];
+      month: string;
+      notes: string | null;
+    };
+    const selectedKeys = (categoryPath ?? []).filter((key): key is string => Boolean(key));
+    const leafNode = getNodeAtPath(monthTrees[month], selectedKeys);
+
+    if (!selectedKeys.length || !leafNode || !isLeafNode(leafNode)) {
+      this.handleWriteError();
+      return;
+    }
+
+    const entry = selectedKeys[selectedKeys.length - 1];
+    const parentKeys = selectedKeys.slice(0, -1);
+    const nestedSuffix = parentKeys.map((key) => `${key}/entries`).join('/');
+    const parentTemplatePath = this.withCurrentYear(
+      nestedSuffix ? `${baseEntriesPath}/${nestedSuffix}` : baseEntriesPath,
+    );
+    const path = parentTemplatePath.replace('/month/', `/${month}/`);
+    const parsedAmount = Number(String(amount).replace(',', '.'));
+    const total = parseFloat(parsedAmount.toFixed(2));
+    const trimmedNotes = (notes ?? '').trim();
+
+    this.setIsLoadingOn(true);
+    this.financeWriteService.updateEntry(
+      {
+        entry,
+        isInTotal: leafNode.isInTotal ?? true,
+        label: leafNode.label,
+        notes: trimmedNotes ? trimmedNotes : null,
+        order: leafNode.order ?? 0,
+        path,
+        total,
+      },
+      parentTemplatePath,
+    ).subscribe({
+      next: () => this.handleAfterWrite(true),
+      error: () => this.handleWriteError(),
+    });
+  }
+
   private handleAfterWrite(reload: boolean): void {
-    if (reload) {
+    if (reload && this.parentFinanceEntry) {
       this.goToDetails(this.parentFinanceEntry);
     }
     this.setIsLoadingOn(false);
@@ -193,6 +283,7 @@ export class FinanceService {
       .pipe(
         switchMap((year: string) => this.readData(`${year}/entries`)),
         tap((data: DataItem[]) => {
+          this.rawData = data;
           this.formDataSource(financeEntry, data);
           this.formDataSourceFooter();
           this.formDataLabelsAndColumns(this.dataSource[0]);

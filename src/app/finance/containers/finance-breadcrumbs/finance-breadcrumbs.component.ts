@@ -21,8 +21,16 @@ export class FinanceBreadcrumbsComponent {
     return true;
   }
 
+  get isAddTransactionButtonShown(): boolean {
+    return this.financeFacadeService.canAddTransaction;
+  }
+
   addFinanceEntryColumn(): void {
     this.financeFacadeService.addFinanceEntryColumn();
+  }
+
+  addTransaction(): void {
+    this.financeFacadeService.addTransaction();
   }
 
   goToDetails(event: BreadcrumbsItem): void {
