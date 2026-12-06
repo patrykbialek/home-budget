@@ -21,22 +21,22 @@ describe('FinanceBreadcrumbsDataComponent', () => {
     fixture.componentRef.setInput('isAddColumnButtonShown', true);
   });
 
-  it('hides Dodaj transakcję button when isAddTransactionButtonShown is false', () => {
+  it('hides Edytuj transakcję button when isAddTransactionButtonShown is false', () => {
     fixture.componentRef.setInput('isAddTransactionButtonShown', false);
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
-    expect(text).toContain('Dodaj kolumnę');
-    expect(text).not.toContain('Dodaj transakcję');
+    expect(text).toContain('Dodaj kategorię');
+    expect(text).not.toContain('Edytuj transakcję');
   });
 
-  it('shows Dodaj transakcję button and emits addTransaction when clicked', () => {
+  it('shows Edytuj transakcję button and emits addTransaction when clicked', () => {
     fixture.componentRef.setInput('isAddTransactionButtonShown', true);
     fixture.detectChanges();
 
     const emitSpy = spyOn(component.addTransaction, 'emit');
     const links = fixture.debugElement.queryAll(By.css('a.mat-green'));
-    const addTransactionLink = links.find((el) => el.nativeElement.textContent.trim() === 'Dodaj transakcję');
+    const addTransactionLink = links.find((el) => el.nativeElement.textContent.trim() === 'Edytuj transakcję');
 
     expect(addTransactionLink).toBeTruthy();
     addTransactionLink?.nativeElement.click();
