@@ -23,5 +23,12 @@
           class="mat-icon-button mat-green">Dodaj kolumnę</a>
       </li>
     }
+    @if (isAddTransactionButtonShown()) {
+      <li class="c-breadcrumbs-list__item">
+        <span class="c-breadcrumbs-list__item-separator u-margin-left-small u-margin-right-small">|</span>
+        <a (click)="addTransaction.emit()"
+          class="mat-icon-button mat-green">Dodaj transakcję</a>
+      </li>
+    }
   </ul>
 }

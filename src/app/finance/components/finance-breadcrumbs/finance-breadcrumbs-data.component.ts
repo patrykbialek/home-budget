@@ -14,7 +14,9 @@ import { BreadcrumbsItem } from '@home-budget/finance/models/finance-breadcrumbs
 export class FinanceBreadcrumbsDataComponent {
   breadcrumbs = input.required<BreadcrumbsItem[]>();
   isAddColumnButtonShown = input.required<boolean>();
+  isAddTransactionButtonShown = input(false);
 
   addColumn = output<void>();
+  addTransaction = output<void>();
   goToDetails = output<BreadcrumbsItem>();
 }
